@@ -71,7 +71,24 @@ CLUSTER_MERGE_SIMILARITY = float(os.getenv("NEWS_CLUSTER_MERGE_SIMILARITY", 0.20
 # Local LLM (Ollama)
 # --------------------------------------------------------------------------- #
 
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
+def _setting(name: str, default: str = "") -> str:
+    """Read a setting from the environment, then from Streamlit secrets (used on Streamlit Cloud)."""
+    value = os.getenv(name)
+    if value:
+        return value
+    try:
+        import streamlit as st
+
+        return str(st.secrets.get(name, default))
+    except Exception:  # no Streamlit, or no secrets configured
+        return default
+
+
+# Local install: leave these unset. Ollama Cloud: OLLAMA_URL="https://ollama.com" plus an API key
+# from https://ollama.com/settings/keys, and OLLAMA_MODEL set to a cloud model.
+OLLAMA_URL = _setting("OLLAMA_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_MODEL = _setting("OLLAMA_MODEL", "llama3.2:3b")
+OLLAMA_API_KEY = _setting("OLLAMA_API_KEY")
+OLLAMA_IS_REMOTE = bool(OLLAMA_API_KEY)
 LLM_CANDIDATES = int(os.getenv("NEWS_LLM_CANDIDATES", 26))  # clusters sent to the LLM (~8 s each on a 3B model)
 LLM_TIMEOUT = int(os.getenv("NEWS_LLM_TIMEOUT", 180))

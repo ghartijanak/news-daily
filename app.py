@@ -11,7 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from newsagent import db, llm, pipeline, ui
-from newsagent.config import CATEGORIES, FEEDS, OLLAMA_MODEL, TARGET_STORIES
+from newsagent.config import CATEGORIES, FEEDS, OLLAMA_IS_REMOTE, OLLAMA_MODEL, TARGET_STORIES
 from newsagent.export import to_markdown
 
 st.set_page_config(page_title="World News Briefing", page_icon="📰", layout="wide")
@@ -73,14 +73,21 @@ briefings = db.list_briefings()
 with st.sidebar:
     st.header("📰 Daily Briefing")
     if model:
-        st.success(f"Local AI ready: **{model}**", icon="🤖")
+        st.success(f"{'Ollama Cloud' if OLLAMA_IS_REMOTE else 'Local AI'} ready: **{model}**", icon="🤖")
+    elif OLLAMA_IS_REMOTE:
+        st.warning(
+            "Can't reach Ollama Cloud, so summaries use the **offline extractive engine**.\n\n"
+            "Check `OLLAMA_API_KEY` and `OLLAMA_MODEL` in the app's secrets.",
+            icon="⚠️",
+        )
     else:
         st.info(
             "Ollama has no model available, so summaries use the **offline extractive engine**.\n\n"
-            f"For AI-written summaries run:\n\n`ollama pull {OLLAMA_MODEL}`",
+            f"For AI-written summaries run:\n\n`ollama pull {OLLAMA_MODEL}`\n\n"
+            "On Streamlit Cloud, add an Ollama Cloud API key to the app's secrets instead.",
             icon="ℹ️",
         )
-    use_llm = st.toggle("Use local AI (Ollama)", value=bool(model), disabled=not model)
+    use_llm = st.toggle("Use AI summaries (Ollama)", value=bool(model), disabled=not model)
     target = st.slider("Stories in briefing", 15, 20, TARGET_STORIES)
     if st.button("🔄 Generate new briefing", type="primary", width="stretch"):
         run_pipeline(use_llm, target)
@@ -131,7 +138,7 @@ engine = briefing["engine"]
 
 # -------------------------------------------------------------------- masthead --
 engine_label = (
-    f"🤖 Written by local AI · {ui.esc(engine.split(':', 1)[1])}" if engine.startswith("ollama")
+    f"🤖 Written by AI · {ui.esc(engine.split(':', 1)[1])}" if engine.startswith("ollama")
     else "📝 Extracted from publishers' text"
 )
 st.markdown(
